@@ -134,7 +134,15 @@ const message=t=>{state.textContent=t;result.textContent=t};
 function config(){const url=(el('sburl').value||(JSON.parse(localStorage.getItem('ft-sb-config')||'{}').url)||'').trim().replace(/\/$/,'');const key=(el('sbkey').value||(JSON.parse(localStorage.getItem('ft-sb-config')||'{}').key)||'').trim();if(!/^https:\/\/[^/]+\.supabase\.co$/.test(url)||!key)throw Error('Supabase接続先を確認してください');return {url,key};}
 async function request(path,options={}){if(!token)throw Error('先にSupabaseへログインしてください');const c=config();const r=await fetch(c.url+'/rest/v1/'+path,{...options,headers:{apikey:c.key,Authorization:'Bearer '+token,...(options.headers||{})}});if(!r.ok){let text=await r.text();try{const x=JSON.parse(text);text=x.message||x.hint||text}catch{}throw Error(text.slice(0,200))}return r.status===204?null:r.json()}
 async function mapIds(){const rows=await request('fields?select=id,field_name&limit=300');fieldIds=new Map(rows.map(r=>[r.field_name,r.id]));}
-function selected(){const text=picker.value||'';if(fieldIds.has(text))return text;const last=text.split(' / ').pop().trim();if(fieldIds.has(last))return last;const names=[...fieldIds.keys()];return names.find(n=>text===n||text.startsWith(n+' / ')||text.startsWith(n+' '))||null;}
+function selected(){const text=picker.value||'';if(fieldIds.has(text))return text;const last=text.split(' / ').pop().trim();if(fieldIds.has(last))return last;const features=window.ftMapBridge?.get?.()||[];
+const index=picker.selectedIndex;
+const feature=features[index];
+if(feature){const p=feature.properties||{};const direct=p.name||'';if(fieldIds.has(direct))return direct;
+const short=String(p.number||'');const district=String(p.district||'');
+const candidates=[district+' '+short,district+short,short,'東'+short,'西'+short,'新開'+short];
+for(const candidate of candidates)if(fieldIds.has(candidate))return candidate;}
+const head=text.split(' / ')[0].trim();
+const names=[...fieldIds.keys()];return names.find(n=>n===head||head.endsWith(' '+n)||head.endsWith(n))||null;}
 function setForm(row){el('statusPlant').value=row?.crop||'';el('statusVariety').value=row?.variety||'';el('statusGrowth').value=row?.growth_stage||'';el('statusWork').value=row?.work_status||'';el('statusNote').value=row?.notes||'';}
 async function load(){const seq=++sequence;if(!token)return;const name=selected();if(!name){message('圃場を選択してください');return}try{const rows=await request('field_status?select=field_id,crop,variety,growth_stage,work_status,notes,updated_at,updated_by&field_id=eq.'+fieldIds.get(name)+'&limit=1');if(seq!==sequence)return;latest=rows[0]||null;setForm(latest);message(latest?'☁ 共有データ読込済み：'+new Date(latest.updated_at).toLocaleString('ja-JP'):'☁ 共有データ未登録：新規入力できます')}catch(e){if(seq===sequence)message('❌ 共有データ読込失敗：'+e.message)}}
 window.addEventListener('ft-sb-auth',async e=>{token=e.detail.token;uid=e.detail.user?.id||null;try{await mapIds();message('☁ 共有ステータスに接続しました');await load()}catch(err){message('❌ 共有接続エラー：'+err.message)}});
