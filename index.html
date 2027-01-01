@@ -66,13 +66,54 @@ $('wfExport').onclick=()=>{if(!entries.length){$('wfMessage').textContent='先�
 fill();refreshDiaries();render();$('wfDiary').addEventListener('focus',refreshDiaries);
 })();
 </script><style>#workflowSample .wf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#workflowSample .wf-item{border:1px solid #b9d3c2;border-radius:8px;padding:10px;margin:8px 0}#workflowSample h3{margin-top:20px}#workflowSample input,#workflowSample textarea{width:100%}@media(max-width:620px){#workflowSample .wf-grid{grid-template-columns:1fr}}</style><style>#sbpanel{position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;color:#173c2a;border:2px solid #247b50;border-radius:12px;padding:12px;max-width:min(350px,94vw);box-shadow:0 4px 18px #0005;font:14px sans-serif}#sbpanel input{width:100%;box-sizing:border-box;padding:7px;margin:3px 0 8px}#sbpanel button{margin:3px;padding:7px}#sbpanel details{max-height:65vh;overflow:auto}#sbpanel small{display:block}</style>
-<div id="sbpanel"><details><summary>🔐 Supabase接続テスト（開く）</summary><small>既存データは変更しません。接続情報はこの端末にのみ保存します。</small><label>Project URL<input id="sburl" placeholder="https://xxxx.supabase.co"></label><label>Publishable / anon key<input id="sbkey" type="password" autocomplete="off"></label><button id="sbsave" type="button">接続先を保存</button><hr><label>管理者メール<input id="sbemail" type="email" autocomplete="username"></label><label>パスワード<input id="sbpass" type="password" autocomplete="current-password"></label><button id="sblogin" type="button">ログイン・圃場読込テスト</button><button id="sblogout" type="button">ログアウト</button><p id="sbmsg" role="status">未接続</p><small>圃場は読み取り確認のみ。地図・日報・GPS・工程表は従来の端末内保存のままです。secret/service_roleキーは入力しないでください。</small></details></div>
+<div id="sbpanel"><details><summary>🔐 Supabase接続テスト（開く）</summary><small>既存データは変更しません。接続情報はこの端末にのみ保存します。</small><label>Project URL<input id="sburl" placeholder="https://xxxx.supabase.co"></label><label>Publishable / anon key<input id="sbkey" type="password" autocomplete="off"></label><button id="sbsave" type="button">接続先を保存</button><hr><label>管理者メール<input id="sbemail" type="email" autocomplete="username"></label><label>パスワード<input id="sbpass" type="password" autocomplete="current-password"></label><button id="sblogin" type="button">ログイン・圃場読込テスト</button><button id="sbapply" type="button" disabled>圃場地図に反映</button><button id="sbrestore" type="button" disabled>反映前の地図に戻す</button><button id="sblogout" type="button">ログアウト</button><p id="sbmsg" role="status">未接続</p><small>圃場は読み取り確認のみ。地図・日報・GPS・工程表は従来の端末内保存のままです。secret/service_roleキーは入力しないでください。</small></details></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const status=t=>$('sbmsg').textContent=t;
 try{const c=JSON.parse(localStorage.getItem('ft-sb-config')||'{}');$('sburl').value=c.url||'';$('sbkey').value=c.key||'';}catch{}
 function config(){const url=$('sburl').value.trim().replace(/\/$/,'');const key=$('sbkey').value.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key||key.startsWith('sb_secret_'))throw Error('Project URLとPublishable keyを確認してください');return {url,key};}
 $('sbsave').onclick=()=>{try{localStorage.setItem('ft-sb-config',JSON.stringify(config()));status('接続先を保存しました。次にログインしてください。');}catch(e){status(e.message)}};
-$('sblogin').onclick=async()=>{try{const c=config();status('ログイン中…');const r=await fetch(c.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{'apikey':c.key,'Content-Type':'application/json'},body:JSON.stringify({email:$('sbemail').value.trim(),password:$('sbpass').value})});const a=await r.json();if(!r.ok)throw Error(a.msg||a.error_description||a.message||'ログイン失敗');$('sbpass').value='';const f=await fetch(c.url+'/rest/v1/fields?select=field_name,district,geometry&limit=300',{headers:{apikey:c.key,Authorization:'Bearer '+a.access_token}});const rows=await f.json();if(!f.ok)throw Error(rows.message||'圃場取得失敗');status('✅ Supabase接続成功：圃場 '+rows.length+' 件を取得。地図への反映はまだ行っていません。');}catch(e){status('❌ '+e.message)}};
+$('sblogin').onclick=async()=>{try{const c=config();status('ログイン中…');const r=await fetch(c.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{'apikey':c.key,'Content-Type':'application/json'},body:JSON.stringify({email:$('sbemail').value.trim(),password:$('sbpass').value})});const a=await r.json();if(!r.ok)throw Error(a.msg||a.error_description||a.message||'ログイン失敗');$('sbpass').value='';const f=await fetch(c.url+'/rest/v1/fields?select=field_name,district,geometry&limit=300',{headers:{apikey:c.key,Authorization:'Bearer '+a.access_token}});const rows=await f.json();if(!f.ok)throw Error(rows.message||'圃場取得失敗');window.dispatchEvent(new CustomEvent('ft-sb-fields-loaded',{detail:rows}));status('✅ Supabase接続成功：圃場 '+rows.length+' 件を取得。下の「圃場地図に反映」を押してください。');}catch(e){status('❌ '+e.message)}};
 $('sblogout').onclick=()=>{$('sbemail').value='';$('sbpass').value='';status('ログアウトしました（ログイン情報は保存していません）。')};
 })();
-</script></html>
+</script>
+<script>
+// Read-only field geometry overlay from Supabase. No automatic localStorage writes.
+(()=>{'use strict';
+let remoteRows=null,backup=null;
+const apply=document.getElementById('sbapply'),restore=document.getElementById('sbrestore');
+const info=document.getElementById('sbmsg');
+window.addEventListener('ft-sb-fields-loaded',e=>{
+  remoteRows=e.detail;
+  apply.disabled=!Array.isArray(remoteRows)||remoteRows.length!==157;
+  info.textContent=remoteRows.length===157?'Supabaseから157件取得。地図に反映できます。':'取得件数が157件ではないため反映を停止しました。';
+});
+apply.addEventListener('click',()=>{
+  if(!remoteRows||remoteRows.length!==157)return;
+  if(!confirm('Supabaseの圃場境界を画面に反映します。端末内の圃場データは上書き保存しません。続けますか？'))return;
+  try{
+    const localByName=new Map(features.map(f=>[String(f.properties.name||f.properties.district+f.properties.number),f]));
+    const next=remoteRows.map(r=>{
+      if(!r||typeof r.field_name!=='string'||!r.geometry||r.geometry.type!=='Polygon'||!Array.isArray(r.geometry.coordinates)||!r.geometry.coordinates[0]||r.geometry.coordinates[0].length<4)throw Error('境界データの形式が不正です');
+      const old=localByName.get(r.field_name);
+      let district=r.district||old?.properties.district||'';
+      let number=old?.properties.number;
+      if(!number){number=r.field_name.startsWith(district)?r.field_name.slice(district.length):r.field_name;}
+      return {type:'Feature',properties:{...(old?.properties||{}),name:r.field_name,district,number,crop:old?.properties.crop||'未設定',status:old?.properties.status||'未設定',landuse:old?.properties.landuse||'farmland'},geometry:r.geometry};
+    });
+    if(new Set(next.map(f=>f.properties.name)).size!==157)throw Error('圃場名が重複しています');
+    if(!backup)backup=features;
+    features=next;selected=-1;
+    renderList();drawMap();
+    const sf=document.getElementById('statusField');if(sf){sf.dispatchEvent(new Event('refresh-fields'));}
+    restore.disabled=false;
+    info.textContent='✅ Supabaseの157件を地図に反映しました（端末内の元データは未変更）。';
+  }catch(e){info.textContent='❌ 反映失敗：'+e.message;}
+});
+restore.addEventListener('click',()=>{
+  if(!backup)return;
+  features=backup;backup=null;selected=-1;renderList();drawMap();restore.disabled=true;
+  info.textContent='反映前の地図に戻しました。';
+});
+})();
+</script>
+</html>
